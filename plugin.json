@@ -9,6 +9,13 @@
   "category": "info",
   "icon": "bolt",
   "min_core": "0.11.5",
-  "provides": ["tools"],
-  "permissions": ["tools", "station_diagnostics"]
+  "provides": [
+    "tools"
+  ],
+  "permissions": [
+    "tools",
+    "station_diagnostics"
+  ],
+  "author": "an2arch",
+  "homepage": "https://github.com/an2arch/yajarvis-station-diagnostics"
 }
