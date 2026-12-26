@@ -1,0 +1,14 @@
+{
+  "id": "station-diagnostics",
+  "name": "Диагностика станции",
+  "version": "0.1.0",
+  "description": "Состояние Миди, настройки голоса и события журналов по запросу ассистента.",
+  "kind": "lua",
+  "main": "main.lua",
+  "api": 1,
+  "category": "info",
+  "icon": "bolt",
+  "min_core": "0.11.5",
+  "provides": ["tools"],
+  "permissions": ["tools", "station_diagnostics"]
+}
