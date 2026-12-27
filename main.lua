@@ -39,6 +39,9 @@ local function note_attempt(ev)
         previous_attempt = active_attempt
       end
       active_attempt = { started_at_ms = ts, source = source or "unknown", status = "active" }
+      if source == "wake_word" and type(ev.prob) == "number" and ev.prob >= 0 and ev.prob <= 1 then
+        active_attempt.wake_confidence_pct = math.floor(ev.prob * 100 + 0.5)
+      end
       active_profile = ev.profile
       last_event_ms = ts
     end
@@ -78,6 +81,9 @@ local function attempt_message(attempt)
     attempt.reply_started_ms and string.format("Озвучка началась через %.1f с", attempt.reply_started_ms / 1000)
       or "Начало озвучки не подтверждено",
   }
+  if attempt.wake_confidence_pct then
+    table.insert(parts, 2, string.format("Оценка распознавателя: %d%%", attempt.wake_confidence_pct))
+  end
   if attempt.reply_interrupted then
     parts[#parts + 1] = "Озвучка прервана"
   elseif attempt.reply_ended_ms then
@@ -105,7 +111,7 @@ return {
   tools = {
     {
       name = "station_diagnostic_voice_attempt",
-      description = "По просьбе пользователя разбирает предыдущую голосовую попытку, если новая уже идёт. Возвращает подтверждённые этапы по событиям, времена в миллисекундах от начала и причину завершения. Если данных о распознавании или звуке нет, сообщи об этом без предположений.",
+      description = "По просьбе пользователя разбирает предыдущую голосовую попытку, если новая уже идёт. Возвращает подтверждённые этапы по событиям, времена в миллисекундах от начала, оценку уверенности распознавателя слова в процентах и причину завершения. Оценка сама по себе не доказывает, что срабатывание было верным или ложным. Если данных о распознавании или звуке нет, сообщи об этом без предположений.",
       parameters = { type = "object", properties = {} },
       handler = function(_, context)
         if context then return { error = "Диагностика доступна из диалога с ассистентом." } end
