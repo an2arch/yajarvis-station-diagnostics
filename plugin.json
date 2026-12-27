@@ -14,7 +14,11 @@
   ],
   "permissions": [
     "tools",
+    "events",
     "station_diagnostics"
+  ],
+  "actions": [
+    { "id": "last-voice-attempt", "label": "Последняя голосовая попытка" }
   ],
   "author": "an2arch",
   "homepage": "https://github.com/an2arch/yajarvis-station-diagnostics"

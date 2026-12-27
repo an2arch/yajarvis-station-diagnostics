@@ -8,15 +8,111 @@ local function inspect(section, args, context)
   return jarvis.station_diagnostics(section, args.source, args.limit)
 end
 
+local active_attempt, previous_attempt
+local active_profile, last_event_ms
+
+local sources = {
+  ["слово"] = "wake_word",
+  ["кнопка"] = "button",
+  ["кнопка в настройках"] = "button",
+}
+
+local endings = {
+  idle = "Таймаут ожидания",
+  single_reply = "Один ответ",
+  stop = "Остановлен",
+  alice = "Передан Алисе",
+  command = "Обработан как команда",
+  error = "Ошибка",
+  false_wake = "Ложное срабатывание",
+}
+
+local function note_attempt(ev)
+  local ts = ev.ts
+  if type(ts) ~= "number" or ts < 0 or (last_event_ms and ts < last_event_ms) then return end
+
+  if ev.type == "dialog.listening" then
+    local source = sources[ev.source]
+    if source or (ev.source == "ready" and not active_attempt) then
+      if active_attempt then
+        active_attempt.status = "unknown"
+        previous_attempt = active_attempt
+      end
+      active_attempt = { started_at_ms = ts, source = source or "unknown", status = "active" }
+      active_profile = ev.profile
+      last_event_ms = ts
+    end
+  end
+
+  local attempt = active_attempt
+  if not attempt or ev.profile ~= active_profile then return end
+  local elapsed = ts - attempt.started_at_ms
+  if ev.type == "dialog.listening" and ev.source == "ready" then
+    attempt.ready_ms = attempt.ready_ms or elapsed
+  elseif ev.type == "dialog.thinking" and type(ev.text) == "string" and ev.text:find("%S") then
+    -- «Думаю» без текста бывает при открытии соединения.
+    attempt.transcript_seen_ms = attempt.transcript_seen_ms or elapsed
+  elseif ev.type == "dialog.speaking_start" then
+    attempt.reply_started_ms = attempt.reply_started_ms or elapsed
+  elseif ev.type == "dialog.speaking_end" and attempt.reply_started_ms then
+    attempt.reply_ended_ms = elapsed
+    attempt.reply_interrupted = ev.interrupted == true
+  elseif ev.type == "dialog.ended" then
+    attempt.status = "ended"
+    attempt.reason = endings[ev.reason] and ev.reason or "unknown"
+    attempt.duration_ms = elapsed
+    previous_attempt, active_attempt = attempt, nil
+    active_profile = nil
+  else
+    return
+  end
+  last_event_ms = ts
+end
+
+local function attempt_message(attempt)
+  if not attempt then return "После запуска плагина голосовых попыток пока не зафиксировано." end
+  local parts = {
+    ({ wake_word = "Активация словом", button = "Запуск кнопкой" })[attempt.source] or "Источник запуска неизвестен",
+    attempt.ready_ms and "Готовность подтверждена" or "Готовность не подтверждена",
+    attempt.transcript_seen_ms and "Получено событие с расшифровкой" or "Расшифровка не подтверждена",
+    attempt.reply_started_ms and string.format("Озвучка началась через %.1f с", attempt.reply_started_ms / 1000)
+      or "Начало озвучки не подтверждено",
+  }
+  if attempt.reply_interrupted then
+    parts[#parts + 1] = "Озвучка прервана"
+  elseif attempt.reply_ended_ms then
+    parts[#parts + 1] = "Зафиксирован конец озвучки"
+  end
+  parts[#parts + 1] = attempt.status == "active" and "Диалог идёт"
+    or endings[attempt.reason] or "Причина завершения неизвестна"
+  return table.concat(parts, ". ") .. "."
+end
+
 return {
+  on_event = note_attempt,
+  panel_action = function(req)
+    if req.action == "last-voice-attempt" then
+      return { message = attempt_message(active_attempt or previous_attempt) }
+    end
+  end,
   init = function()
     if type(jarvis.station_diagnostics) == "function" then
       jarvis.status("Готов к диагностике")
     else
-      jarvis.status("Нужна сборка YaJarvis с API диагностики станции")
+      jarvis.status("Разбор попыток доступен. Для состояния и журналов нужен API диагностики")
     end
   end,
   tools = {
+    {
+      name = "station_diagnostic_voice_attempt",
+      description = "По просьбе пользователя разбирает предыдущую голосовую попытку, если новая уже идёт. Возвращает подтверждённые этапы по событиям, времена в миллисекундах от начала и причину завершения. Если данных о распознавании или звуке нет, сообщи об этом без предположений.",
+      parameters = { type = "object", properties = {} },
+      handler = function(_, context)
+        if context then return { error = "Диагностика доступна из диалога с ассистентом." } end
+        local attempt = previous_attempt or active_attempt
+        return { attempt_available = attempt ~= nil, attempt = attempt, summary = attempt_message(attempt) }
+      end,
+    },
     {
       name = "station_diagnostic_status",
       description = "По просьбе пользователя проверяет состояние станции: микрофон, приём аудио, активацию, буфер начала фразы, память, диск и запущенные плагины.",
