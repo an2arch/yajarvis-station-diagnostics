@@ -1,7 +1,7 @@
 {
   "id": "station-diagnostics",
   "name": "Диагностика станции",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Состояние станции, настройки голоса и события журналов по запросу ассистента.",
   "kind": "lua",
   "main": "main.lua",
@@ -10,12 +10,10 @@
   "icon": "bolt",
   "min_core": "0.11.5",
   "provides": [
-    "tools",
-    "commands"
+    "tools"
   ],
   "permissions": [
     "tools",
-    "commands",
     "events",
     "station_diagnostics"
   ],

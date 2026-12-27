@@ -94,28 +94,8 @@ local function attempt_message(attempt)
   return table.concat(parts, ". ") .. "."
 end
 
-local time_requests = {
-  ["который час"] = true,
-  ["сколько времени"] = true,
-  ["сколько сейчас времени"] = true,
-  ["скажи текущее время"] = true,
-  ["какое сейчас время"] = true,
-}
-
-local function current_time()
-  local timezone = jarvis.info.timezone
-  local moscow = timezone == "Europe/Moscow" or timezone == "W-SU"
-  local offset_minutes = moscow and 180 or 0
-  local minutes = (math.floor(jarvis.now() / 60000) + offset_minutes) % 1440
-  return string.format("Сейчас %02d:%02d %s.", minutes // 60, minutes % 60,
-    moscow and "по московскому времени" or "по UTC")
-end
-
 return {
   on_event = note_attempt,
-  command = function(text)
-    if time_requests[text] then return current_time() end
-  end,
   panel_action = function(req)
     if req.action == "last-voice-attempt" then
       return { message = attempt_message(active_attempt or previous_attempt) }
@@ -129,12 +109,6 @@ return {
     end
   end,
   tools = {
-    {
-      name = "station_current_time",
-      description = "Называет текущее время по часам станции. Вызывай для вопросов «Который час?» и «Сколько времени?». Сохраняй часовой пояс из ответа. Для других городов этот инструмент не подходит.",
-      parameters = { type = "object", properties = {} },
-      handler = current_time,
-    },
     {
       name = "station_diagnostic_voice_attempt",
       description = "По просьбе пользователя разбирает предыдущую голосовую попытку, если новая уже идёт. Возвращает подтверждённые этапы по событиям, времена в миллисекундах от начала, оценку уверенности распознавателя слова в процентах и причину завершения. Оценка сама по себе не доказывает, что срабатывание было верным или ложным. Если данных о распознавании или звуке нет, сообщи об этом без предположений.",
